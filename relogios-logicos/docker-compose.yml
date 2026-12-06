@@ -1,0 +1,58 @@
+# Três processos independentes (P1, P2, P3) + monitor de observabilidade.
+# Cada serviço roda no próprio contêiner; a única comunicação é HTTP pela rede "clocks".
+# Para ter mais processos (P4, ...), copie um bloco "pN" e acrescente o par em PEERS (em TODOS os serviços).
+
+x-peers: &peers "P1=http://p1:8000,P2=http://p2:8000,P3=http://p3:8000"
+
+x-process: &process
+  build: ./process
+  restart: unless-stopped
+  networks: [clocks]
+  depends_on: [monitor]
+  environment: &process-env
+    PEERS: *peers
+    MONITOR_URL: http://monitor:8080
+    AUTO: "true"              # eventos automáticos; use "false" para só disparar via API/painel
+    NET_DELAY_MIN: "0.05"     # atraso de rede aleatório (s) aplicado após cada envio
+    NET_DELAY_MAX: "2.5"
+    PROC_DELAY_MIN: "0.0"     # atraso de processamento aleatório (s) antes de consumir uma mensagem
+    PROC_DELAY_MAX: "0.6"
+    AUTO_INTERVAL_MIN: "0.8"  # intervalo entre eventos automáticos (s)
+    AUTO_INTERVAL_MAX: "3.0"
+    LOG_FORMAT: pretty        # pretty | json
+    # SEED: "42"              # descomente para execuções reproduzíveis (a rede ainda varia)
+
+services:
+  monitor:
+    build: ./monitor
+    restart: unless-stopped
+    networks: [clocks]
+    environment:
+      PEERS: *peers
+    ports:
+      - "8080:8080"           # painel: http://localhost:8080
+
+  p1:
+    <<: *process
+    environment:
+      <<: *process-env
+      PROCESS_ID: P1
+    ports: ["8001:8000"]
+
+  p2:
+    <<: *process
+    environment:
+      <<: *process-env
+      PROCESS_ID: P2
+    ports: ["8002:8000"]
+
+  p3:
+    <<: *process
+    environment:
+      <<: *process-env
+      PROCESS_ID: P3
+    ports: ["8003:8000"]
+
+networks:
+  clocks:
+    driver: bridge

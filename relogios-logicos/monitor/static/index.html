@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Relógios lógicos – painel</title>
+<style>
+  :root {
+    --bg: #f3f6f9; --panel: #ffffff; --ink: #172430; --muted: #5d6c7a; --line: #d6dee6;
+    --p0: #0b7f86; --p1: #b8690a; --p2: #6a49b8; --p3: #b23a5e; --p4: #3f7d20; --p5: #2e66b3;
+    --ok: #1f7a3d; --bad: #b3261e; --hi: #fff3c4;
+    --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+    --sans: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #10181f; --panel: #17212a; --ink: #e4ebf1; --muted: #93a3b1; --line: #2b3946;
+      --p0: #3cc3cb; --p1: #f0a64a; --p2: #a98cf0; --p3: #f0799b; --p4: #86c35e; --p5: #6fa2ea;
+      --ok: #5fd08a; --bad: #ff8a80; --hi: #4a4017;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 var(--sans); }
+  header { padding: 20px 28px 8px; display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: baseline; }
+  h1 { margin: 0; font-size: 22px; font-weight: 650; letter-spacing: -0.01em; }
+  header p { margin: 0; color: var(--muted); }
+  main { padding: 8px 28px 40px; display: grid; gap: 18px; max-width: 1500px; margin: 0 auto; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 16px 18px; }
+  h2 { margin: 0 0 4px; font-size: 16px; font-weight: 650; }
+  .sub { margin: 0 0 12px; color: var(--muted); font-size: 13px; }
+  .num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+  /* cartões de processo */
+  .procs { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+  .proc { border: 1px solid var(--line); border-left: 6px solid var(--c); border-radius: 4px; padding: 10px 12px; }
+  .proc h3 { margin: 0; font-size: 16px; color: var(--c); display: flex; justify-content: space-between; align-items: center; }
+  .proc .clock { margin: 6px 0; display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; align-items: baseline; }
+  .proc .clock b { font-weight: 600; color: var(--muted); font-size: 13px; }
+  .proc .big { font-size: 24px; line-height: 1.1; }
+  .proc.off { opacity: .5; }
+  .btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  button { font: inherit; font-size: 13px; padding: 4px 10px; border: 1px solid var(--line); background: var(--panel);
+           color: var(--ink); border-radius: 4px; cursor: pointer; }
+  button:hover { border-color: var(--c, var(--muted)); }
+  button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--p5); outline-offset: 2px; }
+  .chip { font-size: 12px; padding: 1px 8px; border-radius: 10px; border: 1px solid var(--line); color: var(--muted); }
+  .chip.on { color: var(--ok); border-color: var(--ok); }
+
+  /* diagrama espaço-tempo */
+  .diagram-wrap { overflow-x: auto; }
+  svg text { font-family: var(--mono); }
+  .legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 13px; color: var(--muted); margin-top: 8px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+
+  /* validação */
+  .verify { display: flex; flex-wrap: wrap; gap: 8px 28px; align-items: baseline; }
+  .verify .status { font-size: 18px; font-weight: 650; }
+  .verify .status.ok { color: var(--ok); } .verify .status.bad { color: var(--bad); }
+  .verify dl { margin: 0; display: flex; flex-wrap: wrap; gap: 6px 24px; }
+  .verify dt { color: var(--muted); font-size: 13px; } .verify dd { margin: 0 0 0 6px; display: inline; }
+  .viol { color: var(--bad); font-family: var(--mono); font-size: 12px; margin: 8px 0 0; padding-left: 18px; }
+
+  /* comparador */
+  .compare { display: flex; flex-wrap: wrap; gap: 10px 24px; align-items: center; min-height: 34px; }
+  .rel { font-size: 17px; font-weight: 650; }
+
+  /* tabela */
+  .tools { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin-bottom: 10px; font-size: 13px; }
+  select { font: inherit; font-size: 13px; padding: 3px 6px; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 4px; }
+  .table-wrap { overflow-x: auto; max-height: 520px; overflow-y: auto; border: 1px solid var(--line); border-radius: 4px; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { text-align: left; padding: 5px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { position: sticky; top: 0; background: var(--panel); z-index: 1; font-weight: 600; color: var(--muted); }
+  tbody tr { cursor: pointer; }
+  tbody tr:hover { background: color-mix(in srgb, var(--line) 35%, transparent); }
+  tr.sel-a, tr.sel-b { background: var(--hi); }
+  td.proc-cell { font-weight: 650; color: var(--c); }
+  .tag { display: inline-block; min-width: 92px; }
+  .vec span.ch { background: var(--hi); border-radius: 2px; font-weight: 700; }
+  .content { color: var(--muted); max-width: 280px; overflow: hidden; text-overflow: ellipsis; }
+  .empty { padding: 28px; text-align: center; color: var(--muted); }
+  @media (prefers-reduced-motion: no-preference) { .pulse { animation: pulse 0.6s ease-out; } }
+  @keyframes pulse { from { background: var(--hi); } to { background: transparent; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Relógios lógicos de Lamport e vetoriais</h1>
+  <p id="summary">Aguardando eventos dos processos…</p>
+</header>
+
+<main>
+  <section aria-labelledby="h-procs">
+    <h2 id="h-procs">Processos</h2>
+    <p class="sub">Estado atual dos relógios de cada microsserviço. Use os botões para criar eventos à mão.</p>
+    <div class="procs" id="procs"></div>
+  </section>
+
+  <section aria-labelledby="h-diagram">
+    <h2 id="h-diagram">Diagrama espaço-tempo</h2>
+    <p class="sub">Cada linha é um processo; o tempo corre para a direita. As setas ligam o envio ao recebimento. O número ao lado do ponto é o valor de Lamport depois do evento.</p>
+    <div class="diagram-wrap"><svg id="diagram" role="img" aria-label="Diagrama espaço-tempo dos eventos"></svg></div>
+    <div class="legend">
+      <span><svg width="16" height="16"><circle cx="8" cy="8" r="5" fill="none" stroke="currentColor" stroke-width="2"/></svg>evento interno</span>
+      <span><svg width="16" height="16"><polygon points="3,13 13,13 8,3" fill="currentColor"/></svg>envio</span>
+      <span><svg width="16" height="16"><rect x="3" y="3" width="10" height="10" fill="currentColor"/></svg>recebimento</span>
+      <span>Clique em dois eventos para compará-los.</span>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-compare">
+    <h2 id="h-compare">Comparar dois eventos</h2>
+    <p class="sub">Escolha dois eventos (no diagrama ou na tabela). O vetor mostra se um causou o outro; o Lamport sozinho não consegue dizer isso.</p>
+    <div class="compare" id="compare"><span class="sub" style="margin:0">Nenhum evento selecionado.</span></div>
+  </section>
+
+  <section aria-labelledby="h-verify">
+    <h2 id="h-verify">Validação automática</h2>
+    <p class="sub">O monitor reaplica as regras de Lamport e do vetor a cada evento e confere a causalidade entre mensagens.</p>
+    <div class="verify" id="verify">Calculando…</div>
+  </section>
+
+  <section aria-labelledby="h-events">
+    <h2 id="h-events">Eventos</h2>
+    <p class="sub">Cada linha mostra o estado dos relógios antes e depois do evento. Células destacadas no vetor indicam as posições que mudaram.</p>
+    <div class="tools">
+      <label>Processo <select id="f-proc"><option value="">todos</option></select></label>
+      <label>Tipo <select id="f-type">
+        <option value="">todos</option><option>INTERNO</option><option>ENVIO</option><option>RECEBIMENTO</option></select></label>
+      <label>Ordenar por <select id="f-sort"><option value="ts">hora real</option><option value="lamport">Lamport</option></select></label>
+      <label><input type="checkbox" id="f-follow" checked> acompanhar o fim</label>
+    </div>
+    <div class="table-wrap" id="table-wrap">
+      <table>
+        <thead><tr>
+          <th>Hora</th><th>Processo</th><th>Evento</th><th>Tipo</th><th>Mensagem</th>
+          <th>Lamport antes → depois</th><th>Vetor antes → depois</th><th>Conteúdo</th>
+        </tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <div class="empty" id="empty">Nenhum evento ainda. Os processos começam a gerar eventos poucos segundos após a subida.</div>
+    </div>
+  </section>
+</main>
+
+<script>
+(() => {
+  const COLORS = ["var(--p0)", "var(--p1)", "var(--p2)", "var(--p3)", "var(--p4)", "var(--p5)"];
+  const $ = id => document.getElementById(id);
+  let procs = [], events = [], selA = null, selB = null, lastCount = 0;
+
+  const colorOf = name => COLORS[procs.indexOf(name) % COLORS.length];
+  const fmtTime = ts => { const d = new Date(ts * 1000); return d.toLocaleTimeString("pt-BR", { hour12: false }) + "." + String(d.getMilliseconds()).padStart(3, "0"); };
+  const el = (tag, attrs = {}, text) => { const e = document.createElement(tag); Object.entries(attrs).forEach(([k, v]) => e.setAttribute(k, v)); if (text !== undefined) e.textContent = text; return e; };
+  const svgEl = (tag, attrs = {}, text) => { const e = document.createElementNS("http://www.w3.org/2000/svg", tag); Object.entries(attrs).forEach(([k, v]) => e.setAttribute(k, v)); if (text !== undefined) e.textContent = text; return e; };
+
+  function compareVec(a, b) {
+    const le = a.every((x, i) => x <= b[i]), ge = a.every((x, i) => x >= b[i]);
+    if (le && ge) return "equal"; if (le) return "before"; if (ge) return "after"; return "concurrent";
+  }
+
+  async function api(path, opts) { const r = await fetch(path, opts); if (!r.ok) throw new Error(await r.text()); return r.json(); }
+  const trigger = body => api("/api/trigger", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(refresh).catch(e => alert("Falha: " + e.message));
+
+  /* ---------- processos ---------- */
+  function renderProcs(states) {
+    const box = $("procs");
+    box.replaceChildren();
+    states.forEach(s => {
+      const card = el("div", { class: "proc" + (s.offline ? " off" : "") });
+      card.style.setProperty("--c", colorOf(s.process));
+      const h = el("h3"); h.append(el("span", {}, s.process));
+      if (s.offline) { h.append(el("span", { class: "chip" }, "offline")); card.append(h); box.append(card); return; }
+      h.append(el("span", { class: "chip" + (s.auto ? " on" : "") }, s.auto ? "automático ligado" : "automático pausado"));
+      const clock = el("div", { class: "clock" });
+      clock.append(el("b", {}, "Lamport"), el("span", { class: "num big" }, String(s.lamport)));
+      clock.append(el("b", {}, "Vetor"), el("span", { class: "num" }, "[" + s.vector.join(", ") + "]"));
+      clock.append(el("b", {}, "Eventos"), el("span", { class: "num" }, String(s.events)));
+      const btns = el("div", { class: "btns" });
+      const b = (label, fn) => { const x = el("button", {}, label); x.onclick = fn; btns.append(x); };
+      b("Evento interno", () => trigger({ process: s.process, action: "internal" }));
+      s.peers.filter(p => p !== s.process).forEach(p => b("Enviar a " + p, () => trigger({ process: s.process, action: "send", to: p })));
+      if (s.peers.length > 2) b("Enviar a todos", () => trigger({ process: s.process, action: "send", to: "all" }));
+      b(s.auto ? "Pausar automático" : "Retomar automático", () => trigger({ process: s.process, action: "auto", enabled: !s.auto }));
+      card.append(h, clock, btns); box.append(card);
+    });
+  }
+
+  /* ---------- diagrama ---------- */
+  function renderDiagram() {
+    const svg = $("diagram"), win = events.slice(-40);
+    const rowH = 70, left = 70, step = 46, top = 30;
+    const width = left + step * (win.length + 1), height = top + rowH * procs.length;
+    svg.setAttribute("viewBox", `0 0 ${width} ${height}`); svg.setAttribute("width", Math.max(width, 600)); svg.setAttribute("height", height);
+    svg.replaceChildren();
+    const defs = svgEl("defs"), mk = svgEl("marker", { id: "arr", viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse" });
+    mk.append(svgEl("path", { d: "M0,0 L10,5 L0,10 z", fill: "var(--muted)" })); defs.append(mk); svg.append(defs);
+    const y = name => top + rowH * procs.indexOf(name) + rowH / 2 - 10, pos = new Map();
+    procs.forEach(p => {
+      svg.append(svgEl("line", { x1: left - 20, x2: width - 10, y1: y(p), y2: y(p), stroke: colorOf(p), "stroke-width": 1.5, opacity: .35 }));
+      svg.append(svgEl("text", { x: 8, y: y(p) + 5, fill: colorOf(p), "font-size": 15, "font-weight": 700 }, p));
+    });
+    win.forEach((e, i) => pos.set(e.event_id, { x: left + step * (i + 1), y: y(e.process) }));
+    const sends = new Map(win.filter(e => e.type === "ENVIO").map(e => [e.msg_id, e]));
+    win.filter(e => e.type === "RECEBIMENTO").forEach(r => {
+      const s = sends.get(r.msg_id); if (!s) return;
+      const a = pos.get(s.event_id), b = pos.get(r.event_id);
+      svg.append(svgEl("line", { x1: a.x, y1: a.y, x2: b.x, y2: b.y, stroke: "var(--muted)", "stroke-width": 1.2, "marker-end": "url(#arr)", opacity: .75 }));
+    });
+    win.forEach(e => {
+      const p = pos.get(e.event_id), c = colorOf(e.process), sel = e.event_id === selA || e.event_id === selB;
+      const g = svgEl("g", { style: "cursor:pointer", tabindex: 0, role: "button", "aria-label": `${e.event_id} ${e.type}` });
+      g.append(svgEl("title", {}, `${e.event_id} ${e.type}${e.msg_id ? " " + e.msg_id : ""}\nLamport ${e.lamport_before}→${e.lamport_after}\nVetor [${e.vector_before}]→[${e.vector_after}]`));
+      if (sel) g.append(svgEl("circle", { cx: p.x, cy: p.y, r: 13, fill: "var(--hi)", stroke: c, "stroke-width": 1.5 }));
+      if (e.type === "INTERNO") g.append(svgEl("circle", { cx: p.x, cy: p.y, r: 6, fill: "var(--panel)", stroke: c, "stroke-width": 2.5 }));
+      else if (e.type === "ENVIO") g.append(svgEl("polygon", { points: `${p.x - 7},${p.y + 6} ${p.x + 7},${p.y + 6} ${p.x},${p.y - 8}`, fill: c }));
+      else g.append(svgEl("rect", { x: p.x - 6, y: p.y - 6, width: 12, height: 12, fill: c }));
+      g.append(svgEl("text", { x: p.x, y: p.y + 26, "text-anchor": "middle", "font-size": 12, fill: "var(--ink)" }, String(e.lamport_after)));
+      g.onclick = () => select(e.event_id);
+      g.onkeydown = ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); select(e.event_id); } };
+      svg.append(g);
+    });
+  }
+
+  /* ---------- comparador ---------- */
+  function select(id) {
+    if (selA === null || (selA !== null && selB !== null)) { selA = id; selB = null; } else if (id !== selA) { selB = id; }
+    renderAll(false);
+  }
+  function renderCompare() {
+    const box = $("compare"); box.replaceChildren();
+    const a = events.find(e => e.event_id === selA), b = events.find(e => e.event_id === selB);
+    if (!a) { box.append(el("span", { class: "sub", style: "margin:0" }, "Nenhum evento selecionado.")); return; }
+    const desc = e => `${e.event_id} (${e.type.toLowerCase()}) — L=${e.lamport_after}, V=[${e.vector_after}]`;
+    box.append(el("span", { class: "num" }, "A: " + desc(a)));
+    if (!b) { box.append(el("span", { class: "sub", style: "margin:0" }, "Escolha o segundo evento.")); return; }
+    box.append(el("span", { class: "num" }, "B: " + desc(b)));
+    const rel = compareVec(a.vector_after, b.vector_after);
+    const txt = { before: "A → B: A aconteceu antes de B (causalidade)", after: "B → A: B aconteceu antes de A (causalidade)",
+                  concurrent: "A ∥ B: eventos concorrentes (sem relação causal)", equal: "mesmo evento" }[rel];
+    box.append(el("span", { class: "rel" }, txt));
+    const la = a.lamport_after, lb = b.lamport_after;
+    let note = la < lb ? `Lamport diz L(A) < L(B)` : la > lb ? `Lamport diz L(A) > L(B)` : `Lamport empata (${la})`;
+    if (rel === "concurrent" && la !== lb) note += " — ordem aparente que não corresponde a causalidade";
+    else if (rel === "concurrent") note += " — consistente com concorrência";
+    else if (rel !== "equal") note += " — coerente com a causalidade";
+    box.append(el("span", { class: "sub", style: "margin:0" }, note));
+  }
+
+  /* ---------- tabela ---------- */
+  function vecCells(before, after) {
+    const span = el("span", { class: "vec num" });
+    span.append("[");
+    before.forEach((v, i) => { span.append(String(v)); if (i < before.length - 1) span.append(", "); });
+    span.append("] → [");
+    after.forEach((v, i) => { span.append(el("span", { class: v !== before[i] ? "ch" : "" }, String(v))); if (i < after.length - 1) span.append(", "); });
+    span.append("]");
+    return span;
+  }
+  function renderTable() {
+    const fp = $("f-proc").value, ft = $("f-type").value, sort = $("f-sort").value;
+    let list = events.filter(e => (!fp || e.process === fp) && (!ft || e.type === ft));
+    if (sort === "lamport") list = [...list].sort((x, y) => x.lamport_after - y.lamport_after || x.index - y.index);
+    $("empty").style.display = list.length ? "none" : "block";
+    const body = $("rows"); body.replaceChildren();
+    const fresh = events.length - lastCount;
+    list.forEach((e, i) => {
+      const tr = el("tr", { class: (e.event_id === selA ? "sel-a " : "") + (e.event_id === selB ? "sel-b " : "") + (sort === "ts" && i >= list.length - fresh && lastCount ? "pulse" : "") });
+      tr.onclick = () => select(e.event_id);
+      const td = (content, cls) => { const t = el("td", cls ? { class: cls } : {}); if (typeof content === "string") t.textContent = content; else t.append(content); tr.append(t); return t; };
+      td(fmtTime(e.ts), "num");
+      const pc = td(e.process, "proc-cell"); pc.style.setProperty("--c", colorOf(e.process));
+      td(e.event_id, "num");
+      const arrow = e.type === "ENVIO" ? " → " + e.peers.join(",") : e.type === "RECEBIMENTO" ? " ← " + e.peers.join(",") : "";
+      td({ INTERNO: "interno", ENVIO: "envio", RECEBIMENTO: "recebimento" }[e.type] + arrow);
+      td(e.msg_id || "—", "num");
+      td(`${e.lamport_before} → ${e.lamport_after}`, "num");
+      td(vecCells(e.vector_before, e.vector_after));
+      td(e.content || "", "content");
+      body.append(tr);
+    });
+    if ($("f-follow").checked && sort === "ts") { const w = $("table-wrap"); w.scrollTop = w.scrollHeight; }
+  }
+
+  /* ---------- validação ---------- */
+  function renderVerify(v) {
+    const box = $("verify"); box.replaceChildren();
+    box.append(el("span", { class: "status " + (v.ok ? "ok" : "bad") }, v.ok ? "Nenhuma violação encontrada" : `${v.violation_count} violação(ões)`));
+    const dl = el("dl");
+    [["Eventos", v.events], ["Regras conferidas", v.rule_ok], ["Mensagens conferidas", v.messages_checked],
+     ["Pares causais (a → b)", v.causal_pairs], ["Pares concorrentes (a ∥ b)", v.concurrent_pairs],
+     ["Concorrentes que o Lamport ordena", v.lamport_orders_concurrent]].forEach(([k, val]) => {
+      const d = el("div"); d.append(el("dt", {}, k)); d.append(el("dd", { class: "num" }, String(val))); dl.append(d);
+    });
+    box.append(dl);
+    if (v.violations.length) { const ul = el("ul", { class: "viol" }); v.violations.forEach(x => ul.append(el("li", {}, x))); box.append(ul); }
+  }
+
+  function renderAll(updateFilters = true) {
+    if (updateFilters && $("f-proc").options.length === 1) procs.forEach(p => $("f-proc").append(el("option", { value: p }, p)));
+    renderDiagram(); renderCompare(); renderTable();
+    $("summary").textContent = events.length ? `${events.length} eventos registrados por ${procs.length} processos` : "Aguardando eventos dos processos…";
+  }
+
+  async function refresh() {
+    try {
+      const [evs, states, ver] = await Promise.all([api("/api/events"), api("/api/state"), api("/api/verify")]);
+      events = evs; renderProcs(states); renderVerify(ver); renderAll(); lastCount = events.length;
+    } catch (e) { $("summary").textContent = "Monitor indisponível: " + e.message; }
+  }
+
+  ["f-proc", "f-type", "f-sort"].forEach(id => $(id).onchange = () => renderTable());
+  api("/api/config").then(c => { procs = c.processes; refresh(); setInterval(refresh, 1500); });
+})();
+</script>
+</body>
+</html>
